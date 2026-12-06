@@ -1,0 +1,10 @@
+name = "learn-mcp-step-04"
+compatibility_date = "2026-12-04"
+main = "src/index.ts"
+
+# D1 database binding -> env.DB in code
+[[d1_databases]]
+binding = "DB"
+database_name = "learn-mcp-step-04"
+database_id = "4b6a554b-f769-4e5d-bbbf-50263ae2983e"
+migrations_dir = "migrations"
