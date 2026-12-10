@@ -7,6 +7,7 @@ import { users } from "./db/schema.js";
 
 export interface Env {
   DATABASE_URL: string;
+  DB: D1Database;
   JWT_SECRET: string;
 }
 
