@@ -3,6 +3,10 @@
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
+import { drizzle } from "drizzle-orm/neon-http";
+import { neon } from "@neondatabase/serverless";
+import { eq, and } from "drizzle-orm";
+import { products } from "./db/schema.js";
 import type { Env } from "./auth.js";
 
 function createServer(env: Env, userId: string): McpServer {
@@ -11,20 +15,23 @@ function createServer(env: Env, userId: string): McpServer {
     version: "1.0.0",
   });
 
+  const userIdNum = Number(userId);
+  const sql = neon(env.DATABASE_URL);
+  const db = drizzle(sql);
+
   // Tool 1: Add Product (sirf is user ke liye save hota hai)
   server.tool(
     "add-product",
     "Add a new product",
     { name: z.string(), price: z.number() },
     async ({ name, price }) => {
-      const row = await env.DB.prepare(
-        "INSERT INTO products (user_id, name, price) VALUES (?, ?, ?) RETURNING id"
-      )
-        .bind(userId, name, price)
-        .first<{ id: number }>();
+      const rows = await db
+        .insert(products)
+        .values({ userId: userIdNum, name, price })
+        .returning({ id: products.id });
 
       return {
-        content: [{ type: "text", text: `Product added: ${name} - Price: $${price} - ID: ${row?.id}` }],
+        content: [{ type: "text", text: `Product added: ${name} - Price: $${price} - ID: ${rows[0]?.id}` }],
       };
     }
   );
@@ -45,12 +52,14 @@ function createServer(env: Env, userId: string): McpServer {
     new ResourceTemplate("product://{id}", { list: undefined }),
     async (uri, { id }) => {
       const productId = Number(String(id));
-      const row = Number.isInteger(productId)
-        ? await env.DB.prepare("SELECT name, price FROM products WHERE id = ? AND user_id = ?")
-            .bind(productId, userId)
-            .first<{ name: string; price: number }>()
-        : null;
+      const rows = Number.isInteger(productId)
+        ? await db
+            .select({ name: products.name, price: products.price })
+            .from(products)
+            .where(and(eq(products.id, productId), eq(products.userId, userIdNum)))
+        : [];
 
+      const row = rows[0];
       const text = row ? `Product: ${row.name} - Price: $${row.price}` : "Product not found";
       return { contents: [{ uri: uri.href, text }] };
     }
@@ -58,11 +67,11 @@ function createServer(env: Env, userId: string): McpServer {
 
   // Prompt: summarize_products (is user ke products ke saath)
   server.prompt("summarize_products", "Summarize all products", {}, async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT id, name, price FROM products WHERE user_id = ? ORDER BY id"
-    )
-      .bind(userId)
-      .all<{ id: number; name: string; price: number }>();
+    const results = await db
+      .select({ id: products.id, name: products.name, price: products.price })
+      .from(products)
+      .where(eq(products.userId, userIdNum))
+      .orderBy(products.id);
 
     const list = results.map((p) => `- ID ${p.id}: ${p.name} - $${p.price}`).join("\n") || "(no products yet)";
 
