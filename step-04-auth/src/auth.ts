@@ -73,7 +73,7 @@ async function hashPassword(password: string): Promise<string> {
   return `pbkdf2$${PBKDF2_ITERATIONS}$${toBase64Url(salt)}$${toBase64Url(hash)}`;
 }
 
-async function verifyPassword(password: string, stored: string): Promise<boolean> {
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [scheme, iterations, saltB64, hashB64] = stored.split("$");
   if (scheme !== "pbkdf2" || !iterations || !saltB64 || !hashB64) return false;
   const actual = await pbkdf2(password, fromBase64Url(saltB64), Number(iterations));

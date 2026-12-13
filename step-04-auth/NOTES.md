@@ -1,25 +1,60 @@
-# Step 04 - Auth
+\# Step 04 - Auth
+
+
 
 Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 
-## Kya kaam karta hai
-- POST /signup: email aur password se user banata hai (D1 database), JWT token deta hai.
-- POST /login: email aur password check karke JWT token deta hai.
-- POST /mcp: sirf valid Bearer token ke saath chalta hai. Tools: add-product, calculate-total.
 
-## Security
-- Password PBKDF2 (SHA-256, 100,000 iterations) se hash hota hai, plain text kabhi store nahi hota.
-- JWT_SECRET Cloudflare secret mein hai, code mein nahi.
-- Bina token ke /mcp par 401 Unauthorized aata hai.
 
-## Screenshots
-- claude.png: Claude mein connector se add-product tool call, product save hua (ID 1).
+\## Kya kaam karta hai
 
-## ChatGPT
-- ChatGPT custom connector ke liye paid plan (Plus/Pro) chahiye. Mere account par ye plan nahi hai, is liye ChatGPT par connection nahi kiya gaya.
-- Server OAuth support nahi karta, jo ChatGPT ke liye zaroori hai. Is liye ChatGPT se tools nahi chale.
+\- OAuth 2.1 (authorization code + PKCE): /.well-known discovery, /register, /authorize (login page), /token.
 
-## Abhi baaqi hai (sach)
-- OAuth (Better Auth, discovery metadata, 401 ke saath login ka rasta) abhi nahi bana.
-- Companies (organization), roles aur per-user notes abhi nahi bane.
-- Tests aur defence video abhi nahi hain.
+\- /mcp: Bearer token zaroori hai, warna 401 aur resource\_metadata ka pata.
+
+\- Purana /signup aur /login (Bearer token) bhi chalta hai.
+
+\- Companies: pehli login par personal company banti hai, aur user uska admin hota hai. Role har request par database se padha jata hai.
+
+\- Per-user notes: save-note, list-notes, get-note. Har note org\_id aur user\_id se filter hota hai.
+
+\- Admin-only tools: list\_company\_members, invite\_member. Member ko 403 milta hai.
+
+\- Tools: add-product, calculate-total, save-note, list-notes, get-note, list\_company\_members, invite\_member.
+
+
+
+\## Security
+
+\- Password PBKDF2 (SHA-256, 100,000 iterations) se hash hota hai.
+
+\- JWT\_SECRET Cloudflare secret mein hai, code mein nahi.
+
+\- Auth code ek dafa chalta hai, 5 minute mein expire hota hai, aur PKCE S256 check hota hai.
+
+
+
+\## Test
+
+\- test-oauth.mjs: 9 checks (discovery, 401, register, authorize, token, replay 400, galat verifier 400, /mcp 200). Sab PASS.
+
+\- test-notes.mjs: 10 checks (notes isolation, admin tools, member 403). Sab PASS.
+
+\- Claude: OAuth login se add-product (ID 2) aur calculate-total (2 x 49.5 = 99) chal chuke hain.
+
+\- ChatGPT: OAuth (PKCE) se connect hua. calculate-total tool chala (2 x 49.5 = 99). Saboot chatgpt.png hai.
+
+
+
+\## Abhi baaqi hai (sach)
+
+\- Better Auth ki jagah khud likha OAuth server hai. README mein Better Auth likha tha.
+
+\- Notes D1 database mein hain, KV mein nahi. Isolation same hai.
+
+\- ChatGPT ka screenshot "apne notes use karte hue" abhi nahi hai, kyunki notes ka tool ChatGPT se abhi test nahi hua.
+
+\- Refresh token nahi hai, token 24 ghante mein expire hota hai.
+
+\- Security review aur defence video abhi nahi hain.
+
