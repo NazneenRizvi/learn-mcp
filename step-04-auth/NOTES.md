@@ -14,11 +14,11 @@ Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 
 \- Audience check: token sirf is server ke /mcp ke liye valid hai.
 
-\- Login limit: 15 minute mein 10 galat password ke baad /authorize par login band.
+\- Login limit: 15 minute mein 10 galat password ke baad /authorize par login band (Claude aur ChatGPT ka login).
 
 \- /mcp: Bearer token zaroori hai, warna 401 aur resource\_metadata ka pata.
 
-\- Purana /signup aur /login (Bearer token) bhi chalta hai.
+\- Purana /signup aur /login (Bearer token) bhi chalta hai. Is par login limit nahi hai.
 
 \- Companies: pehli login par personal company banti hai, aur user uska admin hota hai. Role har request par database se padha jata hai.
 
@@ -61,6 +61,8 @@ Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 \- Notes D1 database mein hain, KV mein nahi. Isolation same hai.
 
 \- JWT\_SECRET aur Neon password chat mein aa chuke hain, inhein rotate karna baaqi hai.
+
+\- Security review poori nahi hui. Sirf wo masle theek kiye gaye hain jo upar likhe hain.
 
 \- Defence video abhi nahi bani.
 
