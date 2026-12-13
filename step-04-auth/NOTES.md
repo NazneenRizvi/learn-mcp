@@ -10,6 +10,12 @@ Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 
 \- OAuth 2.1 (authorization code + PKCE): /.well-known discovery, /register, /authorize (login page), /token.
 
+\- Refresh token: login par milta hai (30 din), har refresh par purana ban ho jata hai (rotation).
+
+\- Audience check: token sirf is server ke /mcp ke liye valid hai.
+
+\- Login limit: 15 minute mein 10 galat password ke baad /authorize par login band.
+
 \- /mcp: Bearer token zaroori hai, warna 401 aur resource\_metadata ka pata.
 
 \- Purana /signup aur /login (Bearer token) bhi chalta hai.
@@ -36,13 +42,15 @@ Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 
 \## Test
 
-\- test-oauth.mjs: 9 checks (discovery, 401, register, authorize, token, replay 400, galat verifier 400, /mcp 200). Sab PASS.
+\- test-oauth.mjs: 9 checks. Sab PASS.
 
 \- test-notes.mjs: 10 checks (notes isolation, admin tools, member 403). Sab PASS.
 
+\- test-refresh.mjs: 7 checks (refresh, rotation, replay 400, audience, galat token 401). Sab PASS.
+
 \- Claude: OAuth login se add-product (ID 2) aur calculate-total (2 x 49.5 = 99) chal chuke hain. Saboot claude.png hai.
 
-\- ChatGPT: OAuth (PKCE) se connect hua. calculate-total (2 x 49.5 = 99) aur save-note (ID 2) chal chuke hain, list-notes se note wapas mila. Saboot chatgpt.png aur chatgpt-notes.png hai.
+\- ChatGPT: OAuth (PKCE) se calculate-total (2 x 49.5 = 99) aur save-note (ID 2) chal chuke hain, list-notes se note wapas mila. Saboot chatgpt.png aur chatgpt-notes.png hai.
 
 
 
@@ -52,7 +60,7 @@ Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 
 \- Notes D1 database mein hain, KV mein nahi. Isolation same hai.
 
-\- Refresh token nahi hai, token 24 ghante mein expire hota hai.
+\- JWT\_SECRET aur Neon password chat mein aa chuke hain, inhein rotate karna baaqi hai.
 
-\- Security review aur defence video abhi nahi hain.
+\- Defence video abhi nahi bani.
 
