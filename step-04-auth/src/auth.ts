@@ -86,18 +86,18 @@ async function hmacKey(secret: string, usage: "sign" | "verify"): Promise<Crypto
   return crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [usage]);
 }
 
-export async function signToken(userId: string, email: string, secret: string): Promise<string> {
+export async function signToken(userId: string, email: string, secret: string, audience: string): Promise<string> {
   const header = toBase64Url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
   const now = Math.floor(Date.now() / 1000);
   const payload = toBase64Url(
-    encoder.encode(JSON.stringify({ sub: userId, email, iat: now, exp: now + TOKEN_TTL_SECONDS }))
+    encoder.encode(JSON.stringify({ sub: userId, email, aud: audience, iat: now, exp: now + TOKEN_TTL_SECONDS }))
   );
   const data = `${header}.${payload}`;
   const sig = await crypto.subtle.sign("HMAC", await hmacKey(secret, "sign"), encoder.encode(data));
   return `${data}.${toBase64Url(new Uint8Array(sig))}`;
 }
 
-export async function verifyToken(token: string, secret: string): Promise<{ sub: string; email: string } | null> {
+export async function verifyToken(token: string, secret: string, audience: string): Promise<{ sub: string; email: string } | null> {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [header, payload, signature] = parts;
@@ -111,8 +111,9 @@ export async function verifyToken(token: string, secret: string): Promise<{ sub:
   if (!valid) return null;
 
   try {
-    const claims = JSON.parse(decoder.decode(fromBase64Url(payload))) as { sub: string; email: string; exp: number };
+    const claims = JSON.parse(decoder.decode(fromBase64Url(payload))) as { sub: string; email: string; exp: number; aud: string };
     if (claims.exp < Math.floor(Date.now() / 1000)) return null; // expired
+    if (claims.aud !== audience) return null; // token is is server ke /mcp ke liye nahi bana
     return { sub: claims.sub, email: claims.email };
   } catch {
     return null;
@@ -122,14 +123,29 @@ export async function verifyToken(token: string, secret: string): Promise<{ sub:
 // ---------- request authentication ----------
 
 // Authorization: Bearer <token> header se user nikalta hai. Nahi mila to null.
-export async function authenticate(req: Request, env: Env): Promise<{ id: string; email: string } | null> {
+export async function authenticate(req: Request, env: Env, audience: string): Promise<{ id: string; email: string } | null> {
   const match = /^Bearer\s+(.+)$/i.exec(req.headers.get("Authorization") ?? "");
   if (!match) return null;
-  const claims = await verifyToken(match[1], env.JWT_SECRET);
+  const claims = await verifyToken(match[1], env.JWT_SECRET, audience);
   return claims ? { id: claims.sub, email: claims.email } : null;
 }
 
 // ---------- handlers ----------
+
+// ---------- login attempt limit (brute force se bachao) ----------
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 10;
+
+export async function tooManyAttempts(env: Env, email: string): Promise<boolean> {
+  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND attempted_at > ?")
+    .bind(email, Date.now() - LOGIN_WINDOW_MS)
+    .first<{ n: number }>();
+  return (row?.n ?? 0) >= LOGIN_MAX_FAILURES;
+}
+
+export async function recordFailure(env: Env, email: string): Promise<void> {
+  await env.DB.prepare("INSERT INTO login_attempts (email, attempted_at) VALUES (?, ?)").bind(email, Date.now()).run();
+}
 
 export async function signup(req: Request, env: Env): Promise<Response> {
   const body = await readJson(req);
@@ -154,7 +170,7 @@ export async function signup(req: Request, env: Env): Promise<Response> {
     throw err;
   }
 
-  const token = await signToken(id, email, env.JWT_SECRET);
+  const token = await signToken(id, email, env.JWT_SECRET, `${new URL(req.url).origin}/mcp`);
   return jsonResponse({ token, user: { id, email } }, 201);
 }
 
@@ -176,6 +192,6 @@ export async function login(req: Request, env: Env): Promise<Response> {
     return jsonResponse({ error: "Invalid email or password" }, 401);
   }
 
-  const token = await signToken(user.id, user.email, env.JWT_SECRET);
+  const token = await signToken(user.id, user.email, env.JWT_SECRET, `${new URL(req.url).origin}/mcp`);
   return jsonResponse({ token, user: { id: user.id, email: user.email } });
 }

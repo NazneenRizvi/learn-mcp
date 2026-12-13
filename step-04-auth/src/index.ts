@@ -39,7 +39,7 @@ export default {
       if (req.method === "POST" && url.pathname === "/login") return await login(req, env);
 
       if (url.pathname === "/mcp") {
-        const user = await authenticate(req, env);
+        const user = await authenticate(req, env, `${origin}/mcp`);
         if (!user) {
           return jsonResponse({ error: "Unauthorized: valid Bearer token required" }, 401, {
             "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"`,

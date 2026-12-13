@@ -1,7 +1,7 @@
 // Minimal OAuth 2.1 authorization server for MCP.
 // Flow: client register -> /authorize (login page) -> code -> /token (PKCE S256) -> access token (JWT).
 // Token ka format wahi hai jo /login deta hai, is liye /mcp dono ko accept karta hai.
-import { jsonResponse, signToken, verifyPassword, type Env } from "./auth.js";
+import { jsonResponse, recordFailure, signToken, tooManyAttempts, verifyPassword, type Env } from "./auth.js";
 
 const CODE_TTL_MS = 5 * 60 * 1000;
 const encoder = new TextEncoder();
@@ -191,11 +191,15 @@ export async function authorizePost(req: Request, env: Env): Promise<Response> {
 
   const email = (params.get("email") ?? "").trim().toLowerCase();
   const password = params.get("password") ?? "";
+  if (await tooManyAttempts(env, email)) {
+    return loginPage(hiddenValues, "Bahut zyada koshish. 15 minute baad dobara try karein.");
+  }
   const user = await env.DB.prepare("SELECT id, email, password_hash FROM users WHERE email = ?")
     .bind(email)
     .first<{ id: string; email: string; password_hash: string }>();
 
   if (!user || !(await verifyPassword(password, user.password_hash))) {
+    await recordFailure(env, email);
     return loginPage(hiddenValues, "Email ya password galat hai");
   }
 
@@ -222,15 +226,51 @@ export async function authorizePost(req: Request, env: Env): Promise<Response> {
 
 // ---------- /token ----------
 
+const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 din
+
+async function issueTokens(env: Env, origin: string, userId: string, email: string, clientId: string): Promise<Response> {
+  const accessToken = await signToken(userId, email, env.JWT_SECRET, `${origin}/mcp`);
+  const refreshToken = randomId(32);
+  await env.DB.prepare("INSERT INTO refresh_tokens (token_hash, user_id, client_id, expires_at, revoked) VALUES (?, ?, ?, ?, 0)")
+    .bind(await sha256B64url(refreshToken), userId, clientId, Date.now() + REFRESH_TTL_MS)
+    .run();
+  return jsonResponse(
+    { access_token: accessToken, token_type: "Bearer", expires_in: 86400, refresh_token: refreshToken },
+    200,
+    cors
+  );
+}
+
 export async function token(req: Request, env: Env): Promise<Response> {
   const form = await req.formData().catch(() => null);
   if (!form) return jsonResponse({ error: "invalid_request" }, 400, cors);
+  const origin = new URL(req.url).origin;
+  const clientId = String(form.get("client_id") ?? "");
+
+  // Refresh token: purana ek dafa chalta hai (revoke aur read ek hi query mein)
+  if (form.get("grant_type") === "refresh_token") {
+    const old = String(form.get("refresh_token") ?? "");
+    if (!old) return jsonResponse({ error: "invalid_request" }, 400, cors);
+    const row = await env.DB.prepare(
+      "UPDATE refresh_tokens SET revoked = 1 WHERE token_hash = ? AND revoked = 0 RETURNING user_id, client_id, expires_at"
+    )
+      .bind(await sha256B64url(old))
+      .first<{ user_id: string; client_id: string; expires_at: number }>();
+    if (!row || row.expires_at < Date.now() || (clientId && clientId !== row.client_id)) {
+      return jsonResponse({ error: "invalid_grant" }, 400, cors);
+    }
+    const u = await env.DB.prepare("SELECT email FROM users WHERE id = ?")
+      .bind(row.user_id)
+      .first<{ email: string }>();
+    if (!u) return jsonResponse({ error: "invalid_grant" }, 400, cors);
+    return issueTokens(env, origin, row.user_id, u.email, row.client_id);
+  }
+
   if (form.get("grant_type") !== "authorization_code") {
     return jsonResponse({ error: "unsupported_grant_type" }, 400, cors);
   }
 
   const code = String(form.get("code") ?? "");
-  const clientId = String(form.get("client_id") ?? "");
   const redirectUri = String(form.get("redirect_uri") ?? "");
   const verifier = String(form.get("code_verifier") ?? "");
   if (!code || !verifier) return jsonResponse({ error: "invalid_request" }, 400, cors);
@@ -252,12 +292,9 @@ export async function token(req: Request, env: Env): Promise<Response> {
   if (!row || row.expires_at < Date.now() || row.client_id !== clientId || row.redirect_uri !== redirectUri) {
     return jsonResponse({ error: "invalid_grant" }, 400, cors);
   }
-
   // PKCE: SHA256(code_verifier) == code_challenge
   if ((await sha256B64url(verifier)) !== row.code_challenge) {
     return jsonResponse({ error: "invalid_grant" }, 400, cors);
   }
-
-  const accessToken = await signToken(row.user_id, row.email, env.JWT_SECRET);
-  return jsonResponse({ access_token: accessToken, token_type: "Bearer", expires_in: 86400 }, 200, cors);
+  return issueTokens(env, origin, row.user_id, row.email, row.client_id);
 }

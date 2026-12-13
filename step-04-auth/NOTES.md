@@ -40,9 +40,9 @@ Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 
 \- test-notes.mjs: 10 checks (notes isolation, admin tools, member 403). Sab PASS.
 
-\- Claude: OAuth login se add-product (ID 2) aur calculate-total (2 x 49.5 = 99) chal chuke hain.
+\- Claude: OAuth login se add-product (ID 2) aur calculate-total (2 x 49.5 = 99) chal chuke hain. Saboot claude.png hai.
 
-\- ChatGPT: OAuth (PKCE) se connect hua. calculate-total tool chala (2 x 49.5 = 99). Saboot chatgpt.png hai.
+\- ChatGPT: OAuth (PKCE) se connect hua. calculate-total (2 x 49.5 = 99) aur save-note (ID 2) chal chuke hain, list-notes se note wapas mila. Saboot chatgpt.png aur chatgpt-notes.png hai.
 
 
 
@@ -51,8 +51,6 @@ Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 \- Better Auth ki jagah khud likha OAuth server hai. README mein Better Auth likha tha.
 
 \- Notes D1 database mein hain, KV mein nahi. Isolation same hai.
-
-\- ChatGPT ka screenshot "apne notes use karte hue" abhi nahi hai, kyunki notes ka tool ChatGPT se abhi test nahi hua.
 
 \- Refresh token nahi hai, token 24 ghante mein expire hota hai.
 
