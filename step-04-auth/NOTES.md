@@ -1,69 +1,122 @@
-﻿# Step 04 - Auth
+Step 04 — Authentication & Authorization
 
+1. Live MCP Server
 
+Server URL:
+https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 
-Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
+2. Authentication & Token Management
 
+OAuth 2.1 with PKCE: Authorization Code Flow, discovery, dynamic client registration, login and token endpoints.
 
+Refresh Tokens: 30-day validity with automatic token rotation. Previous refresh tokens become invalid after use.
 
-## Kya kaam karta hai
+Audience Validation: Tokens are valid only for this MCP server's /mcp endpoint.
 
-- OAuth 2.1 (authorization code + PKCE): /.well-known discovery, /register, /authorize (login page), /token.
+Login Protection: /authorize blocks login after 10 incorrect password attempts within 15 minutes.
 
-- Refresh token: login par milta hai (30 din), har refresh par purana ban ho jata hai (rotation).
+MCP Authorization: /mcp requires a valid Bearer token. Unauthorized requests receive 401 with resource metadata information.
 
-- Audience check: token sirf is server ke /mcp ke liye valid hai.
+Legacy Authentication: /signup and /login Bearer-token routes are still supported. These routes do not currently have login rate limiting.
 
-- Login limit: 15 minute mein 10 galat password ke baad /authorize par login band (Claude aur ChatGPT ka login).
+3. Organization & User Management
 
-- /mcp: Bearer token zaroori hai, warna 401 aur resource_metadata ka pata.
+Company Creation: A personal company is created on the user's first login, and the user becomes its admin.
 
-- Purana /signup aur /login (Bearer token) bhi chalta hai. Is par login limit nahi hai.
+Role-Based Access: User roles are fetched from the database on every request.
 
-- Companies: pehli login par personal company banti hai, aur user uska admin hota hai. Role har request par database se padha jata hai.
+Private Notes: save-note, list-notes, and get-note are available. Notes are filtered by org_id and user_id.
 
-- Per-user notes: save-note, list-notes, get-note. Har note org_id aur user_id se filter hota hai.
+Admin Permissions: list_company_members and invite_member are admin-only tools. Regular members receive 403 Forbidden.
 
-- Admin-only tools: list_company_members, invite_member. Member ko 403 milta hai.
+4. Available MCP Tools
 
-- Tools: add-product, calculate-total, save-note, list-notes, get-note, list_company_members, invite_member.
+add-product
 
+calculate-total
 
+save-note
 
-## Security
+list-notes
 
-- Password PBKDF2 (SHA-256, 100,000 iterations) se hash hota hai.
+get-note
 
-- JWT_SECRET Cloudflare secret mein hai, code mein nahi.
+list_company_members
 
-- Auth code ek dafa chalta hai, 5 minute mein expire hota hai, aur PKCE S256 check hota hai.
+invite_member
 
+5. Security Implementation
 
+Passwords are hashed using PBKDF2 with SHA-256 and 100,000 iterations.
 
-## Test
+JWT_SECRET is stored as a Cloudflare secret, not in the source code.
 
-- test-oauth.mjs: 9 checks. Sab PASS.
+Authorization codes are single-use and expire after 5 minutes.
 
-- test-notes.mjs: 10 checks (notes isolation, admin tools, member 403). Sab PASS.
+PKCE S256 verification is implemented.
 
-- test-refresh.mjs: 7 checks (refresh, rotation, replay 400, audience, galat token 401). Sab PASS.
+Refresh token rotation helps prevent replay of previously used refresh tokens.
 
-- Claude: OAuth login se add-product (ID 2) aur calculate-total (2 x 49.5 = 99) chal chuke hain. Saboot claude.png hai.
+6. Automated Test Results
 
-- ChatGPT: OAuth (PKCE) se calculate-total (2 x 49.5 = 99) aur save-note (ID 2) chal chuke hain, list-notes se note wapas mila. Saboot chatgpt.png aur chatgpt-notes.png hai.
+Test File
 
+Checks
 
+Result
 
-## Abhi baaqi hai (sach)
+test-oauth.mjs
 
-- Better Auth ki jagah khud likha OAuth server hai. README mein Better Auth likha tha.
+9
 
-- Notes D1 database mein hain, KV mein nahi. Isolation same hai.
+PASS
 
-- JWT_SECRET aur Neon password chat mein aa chuke hain, inhein rotate karna baaqi hai.
+test-notes.mjs
 
-- Security review poori nahi hui. Sirf wo masle theek kiye gaye hain jo upar likhe hain.
+10
 
-- Defence video abhi nahi bani.
+PASS
 
+test-refresh.mjs
 
+7
+
+PASS
+
+Total: 26 checks passed.
+
+Tests cover OAuth authentication, notes isolation, admin permissions, member access restrictions, refresh token rotation, replay protection and audience validation.
+
+7. Client Integration & Evidence
+
+Claude
+
+OAuth login completed.
+
+add-product successfully created product ID 2.
+
+calculate-total returned 99 for 2 × 49.5.
+
+Evidence: claude.png
+
+ChatGPT
+
+OAuth 2.1 with PKCE successfully connected.
+
+calculate-total returned 99 for 2 × 49.5.
+
+save-note successfully created note ID 2.
+
+list-notes successfully retrieved the saved note.
+
+Evidence: chatgpt.png and chatgpt-notes.png
+
+8. Known Limitations & Remaining Work
+
+Authentication Library: A custom OAuth server is implemented instead of Better Auth. The README previously mentioned Better Auth.
+
+Notes Storage: Notes are stored in the D1 database instead of Cloudflare KV. User and organization isolation is implemented.
+
+Security Review: A complete security review is still pending. Only the issues documented above have been addressed.
+
+Defence Video: The project defence video has not yet been recorded.
