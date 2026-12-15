@@ -5,6 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "types": ["@cloudflare/workers-types"],
+    "isolatedModules": true,
     "noEmit": true,
     "strict": true,
     "skipLibCheck": true,

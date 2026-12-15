@@ -7,6 +7,7 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "build": "wrangler deploy --dry-run --outdir dist",
+    "test": "node --import tsx --test tests/*.test.ts",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
   },
@@ -14,16 +15,23 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@better-auth/cimd": "^1.7.0",
+    "@better-auth/mcp": "^1.7.0",
+    "@better-auth/oauth-provider": "^1.7.0",
     "@modelcontextprotocol/sdk": "^1.0.0",
+    "better-auth": "^1.7.0",
+    "kysely": "^0.28.0",
+    "kysely-d1": "^0.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261203.1",
     "@types/node": "^22.20.7",
+    "tsx": "^4.19.0",
     "typescript": "^5.9.3",
     "wrangler": "^4.171.0"
   },
-  "description": "MCP server on Cloudflare Workers with D1 + JWT auth",
+  "description": "MCP server on Cloudflare Workers with Better Auth (OAuth 2.1), D1 auth, and KV private notes",
   "main": "src/index.ts",
   "allowScripts": {
     "esbuild@0.28.2": true,

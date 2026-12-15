@@ -2,8 +2,16 @@ name = "learn-mcp-step-04"
 compatibility_date = "2026-12-04"
 main = "src/index.ts"
 
+[vars]
+BETTER_AUTH_URL = "https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "learn-mcp-step-04"
 database_id = "4b6a554b-f769-4e5d-bbbf-50263ae2983e"
 migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "NOTES"
+id = "c2f8a7aed649494a91dfd005bbedfda7"
+preview_id = "fca78fce8aba47f1a21b257c323fbe77"
