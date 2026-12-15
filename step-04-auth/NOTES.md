@@ -1,122 +1,34 @@
-Step 04 — Authentication & Authorization
+# Step 04 - Auth
 
-1. Live MCP Server
+Live MCP server: https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
 
-Server URL:
-https://learn-mcp-step-04.nazneen-learn-mcp-123.workers.dev/mcp
+## Kya kaam karta hai
+- OAuth 2.1 (authorization code + PKCE) Better Auth ke zariye: discovery, /register (DCR), /authorize (login page), /token.
+- /mcp: Bearer token zaroori hai, warna 401 aur resource_metadata ka pata.
+- Refresh token: login par milta hai, har refresh par purana ban ho jata hai (rotation).
+- Audience check: token sirf is server ke /mcp ke liye valid hai.
+- Companies: pehli login par personal company banti hai, aur user uska admin hota hai.
+- Per-user notes: save-note, list-notes, get-note. Notes Workers KV (NOTES) mein hain, key org:<orgId>:user:<userId>:note:<noteId>.
+- Admin-only tools: list_company_members, invite_member. Member ko 403 milta hai.
+- Tools: add-product, calculate-total, save-note, list-notes, get-note, list_company_members, invite_member.
 
-2. Authentication & Token Management
+## Security
+- Password Better Auth se hash hota hai (scrypt/PBKDF2 Better Auth ka default).
+- BETTER_AUTH_SECRET Cloudflare secret mein hai, code mein nahi.
+- Auth code ek dafa chalta hai, aur PKCE S256 check hota hai.
 
-OAuth 2.1 with PKCE: Authorization Code Flow, discovery, dynamic client registration, login and token endpoints.
+## Test (local aur live)
+- npm test: 5 tests PASS, fail 0.
+- test-refresh.mjs (live): 5 checks PASS.
+- test-oauth.mjs (live): pichle run mein login, DCR, authorize, token, code replay 400 aur /mcp 200 PASS. Ek run mein Cloudflare CPU limit (503/1102) aaya.
+- test-notes.mjs (live): notes isolation aur member 403 ka result CPU limit ki wajah se kabhi kabhi fail hota hai. Fresh run chahiye.
 
-Refresh Tokens: 30-day validity with automatic token rotation. Previous refresh tokens become invalid after use.
+## Client Integration & Evidence
+- Claude: OAuth login se save-note aur list-notes chal chuke hain. Note "claude test" (ID mxn4o0tr-99108bb1). Screenshot claude.png hai.
+- ChatGPT: OAuth se list-notes aur get-note chal chuke hain. Note content "hello from claude". Screenshot chatgpt-notes.png hai.
 
-Audience Validation: Tokens are valid only for this MCP server's /mcp endpoint.
-
-Login Protection: /authorize blocks login after 10 incorrect password attempts within 15 minutes.
-
-MCP Authorization: /mcp requires a valid Bearer token. Unauthorized requests receive 401 with resource metadata information.
-
-Legacy Authentication: /signup and /login Bearer-token routes are still supported. These routes do not currently have login rate limiting.
-
-3. Organization & User Management
-
-Company Creation: A personal company is created on the user's first login, and the user becomes its admin.
-
-Role-Based Access: User roles are fetched from the database on every request.
-
-Private Notes: save-note, list-notes, and get-note are available. Notes are filtered by org_id and user_id.
-
-Admin Permissions: list_company_members and invite_member are admin-only tools. Regular members receive 403 Forbidden.
-
-4. Available MCP Tools
-
-add-product
-
-calculate-total
-
-save-note
-
-list-notes
-
-get-note
-
-list_company_members
-
-invite_member
-
-5. Security Implementation
-
-Passwords are hashed using PBKDF2 with SHA-256 and 100,000 iterations.
-
-JWT_SECRET is stored as a Cloudflare secret, not in the source code.
-
-Authorization codes are single-use and expire after 5 minutes.
-
-PKCE S256 verification is implemented.
-
-Refresh token rotation helps prevent replay of previously used refresh tokens.
-
-6. Automated Test Results
-
-Test File
-
-Checks
-
-Result
-
-test-oauth.mjs
-
-9
-
-PASS
-
-test-notes.mjs
-
-10
-
-PASS
-
-test-refresh.mjs
-
-7
-
-PASS
-
-Total: 26 checks passed.
-
-Tests cover OAuth authentication, notes isolation, admin permissions, member access restrictions, refresh token rotation, replay protection and audience validation.
-
-7. Client Integration & Evidence
-
-Claude
-
-OAuth login completed.
-
-add-product successfully created product ID 2.
-
-calculate-total returned 99 for 2 × 49.5.
-
-Evidence: claude.png
-
-ChatGPT
-
-OAuth 2.1 with PKCE successfully connected.
-
-calculate-total returned 99 for 2 × 49.5.
-
-save-note successfully created note ID 2.
-
-list-notes successfully retrieved the saved note.
-
-Evidence: chatgpt.png and chatgpt-notes.png
-
-8. Known Limitations & Remaining Work
-
-Authentication Library: A custom OAuth server is implemented instead of Better Auth. The README previously mentioned Better Auth.
-
-Notes Storage: Notes are stored in the D1 database instead of Cloudflare KV. User and organization isolation is implemented.
-
-Security Review: A complete security review is still pending. Only the issues documented above have been addressed.
-
-Defence Video: The project defence video has not yet been recorded.
+## Abhi baaqi hai (sach)
+- Cloudflare Free plan par CPU limit (1102/503) login par aa sakta hai. Workers Paid plan par ye hal hoga, jo abhi active nahi hai.
+- Security review poori nahi hui.
+- JWT_SECRET aur Neon password chat mein aa chuke hain, inhein rotate karna baaqi hai.
+- Defence video abhi nahi bani.
